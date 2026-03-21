@@ -31,14 +31,14 @@ func TestIntegrationUploadFile(t *testing.T) {
 	client := integrationClient(t)
 
 	data := []byte("<html><body>Hello OpenIM Article</body></html>")
-	url, err := client.UploadFile(context.Background(), "integration-test/article.html", data, "text/html")
+	path, err := client.UploadFile(context.Background(), "integration-test/article.html", data, "text/html")
 	if err != nil {
 		t.Fatalf("UploadFile failed: %v", err)
 	}
-	if url == "" {
-		t.Fatal("expected non-empty URL")
+	if path == "" {
+		t.Fatal("expected non-empty object path")
 	}
-	t.Logf("uploaded URL: %s", url)
+	t.Logf("uploaded object path: %s", path)
 }
 
 func TestIntegrationSendGroupMessage(t *testing.T) {

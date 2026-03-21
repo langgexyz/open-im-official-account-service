@@ -139,12 +139,6 @@ func (c *Client) UploadFile(ctx context.Context, filename string, data []byte, c
 		return "", fmt.Errorf("complete_form_data error %d: %s", completeResp.ErrCode, completeResp.ErrMsg)
 	}
 
-	var completeData struct {
-		URL string `json:"url"`
-	}
-	if err := json.Unmarshal(completeResp.Data, &completeData); err != nil {
-		return "", fmt.Errorf("decode complete response: %w", err)
-	}
 	return filename, nil
 }
 
