@@ -16,7 +16,7 @@ func New(cfg *config.Config) *Server {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.Default()
 
-	openimClient := openim.NewClient(cfg.OpenIMAPIAddr, cfg.OpenIMAdminToken)
+	openimClient := openim.NewClient(cfg.OpenIMAPIAddr, cfg.OpenIMAdminToken, cfg.MinIOInternalAddr)
 	publishHandler := handler.NewPublishHandler(openimClient)
 
 	r.POST("/biz/articles/publish", publishHandler.Publish)
