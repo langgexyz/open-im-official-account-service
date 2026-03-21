@@ -60,7 +60,8 @@ func (c *Client) post(ctx context.Context, path string, bodyBytes []byte) (*apiR
 	return &result, json.NewDecoder(resp.Body).Decode(&result)
 }
 
-// UploadFile 通过 OpenIM form_data 上传接口上传文件，返回公开访问 URL。
+// UploadFile 通过 OpenIM form_data 上传接口上传文件，返回对象路径（即传入的 filename 参数）。
+// 路径相对于节点 OSS base URL，客户端拼接 base URL 得到完整访问地址。
 // 流程：initiate_form_data → POST 文件到 MinIO → complete_form_data
 func (c *Client) UploadFile(ctx context.Context, filename string, data []byte, contentType string) (string, error) {
 	// Step 1: initiate
@@ -144,24 +145,20 @@ func (c *Client) UploadFile(ctx context.Context, filename string, data []byte, c
 	if err := json.Unmarshal(completeResp.Data, &completeData); err != nil {
 		return "", fmt.Errorf("decode complete response: %w", err)
 	}
-	return completeData.URL, nil
+	return filename, nil
 }
 
-// SendGroupMessage 向群组发送 Custom Message，返回 serverMsgID
-func (c *Client) SendGroupMessage(ctx context.Context, groupID string, content map[string]any) (string, error) {
-	contentBytes, err := json.Marshal(content)
-	if err != nil {
-		return "", err
-	}
-
+// SendGroupMessage 向群组发送 msgext Custom Message。
+// data 为 msgext.Envelope 序列化后的 JSON 字符串（即 ArticlePayload.Marshal() 的输出）。
+func (c *Client) SendGroupMessage(ctx context.Context, groupID string, data string) (string, error) {
 	bodyBytes, err := json.Marshal(map[string]any{
 		"sendID":         "imAdmin",
 		"groupID":        groupID,
 		"senderName":     "",
 		"recvID":         "",
-		"content":        map[string]any{"data": string(contentBytes)},
-		"contentType":    110, // Custom message type (constant.Custom)
-		"sessionType":    3,    // 群组
+		"content":        map[string]any{"data": data},
+		"contentType":    ContentTypeCustom,
+		"sessionType":    SessionTypeGroup,
 		"isOnlineOnly":   false,
 		"notOfflinePush": false,
 	})
@@ -177,11 +174,11 @@ func (c *Client) SendGroupMessage(ctx context.Context, groupID string, content m
 		return "", fmt.Errorf("openim send error %d: %s", resp.ErrCode, resp.ErrMsg)
 	}
 
-	var data struct {
+	var respData struct {
 		ServerMsgID string `json:"serverMsgID"`
 	}
-	if err := json.Unmarshal(resp.Data, &data); err != nil {
+	if err := json.Unmarshal(resp.Data, &respData); err != nil {
 		return "", fmt.Errorf("decode send response: %w", err)
 	}
-	return data.ServerMsgID, nil
+	return respData.ServerMsgID, nil
 }

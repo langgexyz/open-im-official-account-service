@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"mime/multipart"
 	"net/http"
@@ -52,5 +53,10 @@ func TestIntegrationPublish(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d body=%s", rec.Code, rec.Body.String())
 	}
-	t.Logf("publish response: %s", rec.Body.String())
+	var resp map[string]string
+	json.NewDecoder(rec.Body).Decode(&resp)
+	if resp["msg_id"] == "" {
+		t.Fatal("expected non-empty msg_id")
+	}
+	t.Logf("publish response msg_id: %s", resp["msg_id"])
 }

@@ -2,16 +2,19 @@ package handler
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/langgexyz/open-im-go-extension/msgext"
 )
 
 type OpenIMClient interface {
 	UploadFile(ctx context.Context, filename string, data []byte, contentType string) (string, error)
-	SendGroupMessage(ctx context.Context, groupID string, content map[string]any) (string, error)
+	SendGroupMessage(ctx context.Context, groupID string, data string) (string, error)
 }
 
 type PublishHandler struct {
@@ -30,24 +33,25 @@ func (h *PublishHandler) Publish(c *gin.Context) {
 		return
 	}
 
-	// 上传封面图
-	coverFile, err := c.FormFile("cover")
-	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "cover file is required"})
-		return
-	}
-	coverData, err := readFormFile(coverFile)
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read cover"})
-		return
-	}
-	coverURL, err := h.openim.UploadFile(c.Request.Context(), coverFile.Filename, coverData, coverFile.Header.Get("Content-Type"))
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to upload cover"})
-		return
+	ts := time.Now().UnixNano()
+
+	// 上传封面图（可选）
+	var coverPath string
+	if coverFile, err := c.FormFile("cover"); err == nil {
+		coverData, err := readFormFile(coverFile)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read cover"})
+			return
+		}
+		objectPath := fmt.Sprintf("covers/%d-%s", ts, coverFile.Filename)
+		coverPath, err = h.openim.UploadFile(c.Request.Context(), objectPath, coverData, coverFile.Header.Get("Content-Type"))
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to upload cover"})
+			return
+		}
 	}
 
-	// 上传正文
+	// 上传正文（必填）
 	contentFile, err := c.FormFile("content")
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "content file is required"})
@@ -58,20 +62,26 @@ func (h *PublishHandler) Publish(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to read content"})
 		return
 	}
-	contentURL, err := h.openim.UploadFile(c.Request.Context(), contentFile.Filename, contentData, "text/html")
+	contentPath, err := h.openim.UploadFile(
+		c.Request.Context(),
+		fmt.Sprintf("articles/%d-%s", ts, contentFile.Filename),
+		contentData,
+		"text/html",
+	)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to upload content"})
 		return
 	}
 
-	// 发送 Custom Message 到订阅群 group_id="0"
-	msgID, err := h.openim.SendGroupMessage(c.Request.Context(), "0", map[string]any{
-		"content_type": "article",
-		"title":        title,
-		"cover_url":    coverURL,
-		"summary":      summary,
-		"content_url":  contentURL,
-	})
+	// 用 msgext 编码 Article envelope
+	envelope, err := msgext.NewArticle(title, coverPath, summary, contentPath).Marshal()
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to encode message"})
+		return
+	}
+
+	// 发送到订阅群 group_id="0"
+	msgID, err := h.openim.SendGroupMessage(c.Request.Context(), "0", string(envelope))
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to send message"})
 		return

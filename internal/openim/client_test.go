@@ -18,14 +18,12 @@ func TestSendGroupMsg(t *testing.T) {
 	defer srv.Close()
 
 	client := openim.NewClient(srv.URL, "admin-token")
-	msgID, err := client.SendGroupMessage(context.Background(), "0", map[string]any{
-		"content_type": "article",
-		"title":        "test",
-	})
+	// SendGroupMessage 现在接受预编码的 envelope 字符串
+	msgID, err := client.SendGroupMessage(context.Background(), "0", `{"version":1,"type":1,"data":{"title":"test","cover_path":"","summary":"","content_path":"articles/x.html"}}`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if msgID == "" {
-		t.Fatal("expected msg_id")
+		t.Fatal("expected non-empty msgID")
 	}
 }

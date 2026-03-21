@@ -5,6 +5,7 @@ import (
 	"os"
 	"testing"
 
+	"github.com/langgexyz/open-im-go-extension/msgext"
 	"github.com/langgexyz/open-im-official-account-service/internal/openim"
 )
 
@@ -41,20 +42,14 @@ func TestIntegrationUploadFile(t *testing.T) {
 }
 
 func TestIntegrationSendGroupMessage(t *testing.T) {
-	client := integrationClient(t)
-
-	msgID, err := client.SendGroupMessage(context.Background(), "0", map[string]any{
-		"content_type": "article",
-		"title":        "集成测试文章",
-		"cover_url":    "http://localhost:10002/object/test/cover.jpg",
-		"summary":      "这是一篇集成测试文章",
-		"content_url":  "http://localhost:10002/object/test/article.html",
-	})
+	cli := integrationClient(t)
+	envelope, err := msgext.NewArticle("集成测试文章", "", "摘要", "articles/test.html").Marshal()
 	if err != nil {
-		t.Fatalf("SendGroupMessage failed: %v", err)
+		t.Fatalf("marshal: %v", err)
 	}
-	if msgID == "" {
-		t.Fatal("expected non-empty serverMsgID")
+	msgID, err := cli.SendGroupMessage(context.Background(), "0", string(envelope))
+	if err != nil {
+		t.Fatalf("SendGroupMessage: %v", err)
 	}
 	t.Logf("sent message ID: %s", msgID)
 }
